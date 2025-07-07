@@ -1,0 +1,71 @@
+# Azure AI Content Lake Platform - Application Dependencies
+
+# Core Azure SDKs
+azure-storage-blob==12.17.0
+azure-storage-file-datalake==12.12.0
+azure-identity==1.13.0
+azure-keyvault-secrets==4.7.0
+azure-cognitiveservices-vision-computervision==0.9.0
+azure-ai-textanalytics==5.3.0
+azure-ai-formrecognizer==3.3.0
+azure-cognitiveservices-speech==1.31.0
+azure-mgmt-machinelearningservices==2.0.0
+azure-eventhub==5.11.4
+
+# Data Processing
+pandas==2.0.3
+numpy==1.24.3
+pyarrow==12.0.1
+openpyxl==3.1.2
+python-docx==0.8.11
+PyPDF2==3.0.1
+pillow==10.0.0
+
+# Machine Learning
+scikit-learn==1.3.0
+xgboost==1.7.6
+lightgbm==4.0.0
+torch==2.0.1
+transformers==4.31.0
+datasets==2.14.3
+
+# API and Web Framework
+fastapi==0.101.1
+uvicorn==0.23.2
+pydantic==2.1.1
+starlette==0.27.0
+
+# Data Validation and Processing
+marshmallow==3.20.1
+jsonschema==4.19.0
+cerberus==1.3.5
+
+# Monitoring and Logging
+opencensus-ext-azure==1.1.13
+opencensus-ext-logging==0.1.1
+structlog==23.1.0
+python-json-logger==2.0.7
+
+# Configuration and Environment
+python-dotenv==1.0.0
+pyyaml==6.0.1
+click==8.1.6
+
+# Utilities
+requests==2.31.0
+aiohttp==3.8.5
+tenacity==8.2.2
+tqdm==4.65.0
+python-dateutil==2.8.2
+
+# Development and Testing
+pytest==7.4.0
+pytest-asyncio==0.21.1
+pytest-cov==4.1.0
+black==23.7.0
+flake8==6.0.0
+mypy==1.5.1
+
+# Documentation
+sphinx==7.1.2
+sphinx-rtd-theme==1.3.0
