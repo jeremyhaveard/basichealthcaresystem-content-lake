@@ -19,14 +19,15 @@ class AzureDeployment:
     
     def __init__(self, environment: str = "dev"):
         self.environment = environment
-        self.project_root = Path(__file__).parent.parent
-        self.terraform_dir = self.project_root / "terraform"
-        self.src_dir = self.project_root / "src"
+        self.project_root = Path(__file__).parent.parent.resolve()
+        self.terraform_dir = (self.project_root / "terraform").resolve()
+        self.src_dir = (self.project_root / "src").resolve()
         
     def run_command(self, command: str, cwd: Optional[Path] = None) -> Dict[str, Any]:
         """Run a shell command and return the result"""
         if cwd is None:
             cwd = self.project_root
+        cwd = str(cwd)  # Ensure cwd is a string path
             
         print(f"Running: {command}")
         print(f"Working directory: {cwd}")
@@ -145,13 +146,9 @@ key                  = "ai-content-lake-{self.environment}.tfstate"
         
         commands = [
             "terraform init",
-            f"terraform init -backend-config={backend_file}" if backend_file.exists() else None,
             f"terraform plan -var-file={tfvars_file} -out=tfplan",
             "terraform apply tfplan"
         ]
-        
-        # Filter out None commands
-        commands = [cmd for cmd in commands if cmd is not None]
         
         for cmd in commands:
             result = self.run_command(cmd, cwd=self.terraform_dir)
@@ -183,10 +180,26 @@ key                  = "ai-content-lake-{self.environment}.tfstate"
         """Set up Python environment and install dependencies"""
         print("Setting up Python environment...")
         
+        # Try to find a compatible Python version (3.12, 3.11, 3.10)
+        python_cmd = None
+        for version in ["python3.12", "python3.11", "python3.10", "python3"]:
+            result = self.run_command(f"which {version}")
+            if result["success"]:
+                python_cmd = version
+                break
+        
+        if not python_cmd:
+            print("❌ No compatible Python version found. Please install Python 3.10, 3.11, or 3.12")
+            return False
+            
+        print(f"✅ Using Python: {python_cmd}")
+        
         commands = [
-            "python -m venv venv",
-            "source venv/bin/activate && pip install --upgrade pip",
-            "source venv/bin/activate && pip install -r requirements.txt"
+            "rm -rf venv",  # Remove existing venv to start fresh
+            f"{python_cmd} -m venv venv",
+            "source venv/bin/activate && python -m pip install --upgrade pip",
+            "source venv/bin/activate && python -m pip install --upgrade setuptools wheel",
+            "source venv/bin/activate && python -m pip install --no-cache-dir -r requirements-minimal.txt"
         ]
         
         for cmd in commands:

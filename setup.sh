@@ -3,84 +3,59 @@
 
 echo "🔧 Setting up prerequisites for Azure AI Content Lake deployment..."
 
-# Function to install Azure CLI on macOS without Homebrew
-install_azure_cli_macos() {
-    echo "Installing Azure CLI using direct installer..."
-    
-    # Download and install Azure CLI
-    curl -L https://aka.ms/InstallAzureCLIDarwin -o azure-cli.pkg
-    sudo installer -pkg azure-cli.pkg -target /
-    rm azure-cli.pkg
-    
-    # Add to PATH if needed
-    export PATH="/usr/local/bin:$PATH"
-    echo 'export PATH="/usr/local/bin:$PATH"' >> ~/.zshrc
-    
-    echo "✅ Azure CLI installed successfully"
-}
-
-# Function to install Terraform on macOS without Homebrew
-install_terraform_macos() {
-    echo "Installing Terraform..."
-    
-    # Get latest Terraform version
-    TERRAFORM_VERSION=$(curl -s https://api.github.com/repos/hashicorp/terraform/releases/latest | grep tag_name | cut -d '"' -f 4 | cut -d 'v' -f 2)
-    
-    # Download and install Terraform
-    curl -L "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_darwin_amd64.zip" -o terraform.zip
-    unzip terraform.zip
-    sudo mv terraform /usr/local/bin/
-    rm terraform.zip
-    
-    echo "✅ Terraform installed successfully"
-}
-
 # Check if running on macOS or Linux
 if [[ "$OSTYPE" == "darwin"* ]]; then
     echo "📱 Detected macOS"
-    
-    # Check if user wants to use Homebrew or direct installation
-    if command -v brew &> /dev/null; then
-        echo "🍺 Homebrew detected, using Homebrew for installation..."
-        USE_BREW=true
-    else
-        echo "📦 Homebrew not found. Using direct installation method..."
-        echo "ℹ️  You can install Homebrew later if you prefer: /bin/bash -c \"\$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
-        USE_BREW=false
+
+    # Ensure Homebrew is installed
+    if ! command -v brew &> /dev/null; then
+        echo "❌ Homebrew not found. Please install Homebrew first: /bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
+        exit 1
     fi
-    
-    # Install Azure CLI
+
+    echo "🍺 Using Homebrew for all installations..."
+
+    # Azure CLI
     if ! command -v az &> /dev/null; then
-        if $USE_BREW; then
-            echo "Installing Azure CLI with Homebrew..."
-            brew update && brew install azure-cli
-        else
-            install_azure_cli_macos
-        fi
+        echo "Installing Azure CLI with Homebrew..."
+        brew update && brew install azure-cli
     else
         echo "✅ Azure CLI already installed"
     fi
-    
+
     # Install Terraform
     if ! command -v terraform &> /dev/null; then
-        if $USE_BREW; then
-            echo "Installing Terraform with Homebrew..."
-            brew install terraform
-        else
-            install_terraform_macos
-        fi
+        echo "Installing Terraform with Homebrew..."
+        brew install terraform
     else
         echo "✅ Terraform already installed"
     fi
-    
-    # Install Python 3.9+ (should be available on modern macOS)
-    if ! command -v python3 &> /dev/null; then
-        echo "⚠️  Python 3 not found. Please install Python from https://python.org/downloads/"
-        echo "Or install Xcode Command Line Tools: xcode-select --install"
-    else
-        echo "✅ Python 3 already installed"
+
+    # Install Python 3.9+ (Homebrew's python@3 is usually latest)
+    PYTHON_CMD=""
+    if command -v python3 &> /dev/null; then
+        PYTHON_CMD="python3"
+    elif command -v python &> /dev/null; then
+        PYTHON_CMD="python"
     fi
-    
+
+    PYTHON_OK=false
+    if [ -n "$PYTHON_CMD" ]; then
+        PYTHON_VERSION=$($PYTHON_CMD -c 'import sys; print("{}.{}.{}".format(*sys.version_info[:3]))')
+        PYTHON_MAJOR=$(echo $PYTHON_VERSION | cut -d. -f1)
+        PYTHON_MINOR=$(echo $PYTHON_VERSION | cut -d. -f2)
+        if [ "$PYTHON_MAJOR" -eq 3 ] && [ "$PYTHON_MINOR" -ge 9 ]; then
+            PYTHON_OK=true
+        fi
+    fi
+
+    if ! $PYTHON_OK; then
+        echo "Installing Python 3.9+ with Homebrew..."
+        brew install python
+    else
+        echo "✅ Python $PYTHON_VERSION already installed"
+    fi
+
 elif [[ "$OSTYPE" == "linux-gnu"* ]]; then
     echo "🐧 Detected Linux"
     

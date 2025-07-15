@@ -1,0 +1,6 @@
+# Minimal requirements for testing
+azure-storage-blob
+azure-identity
+python-dotenv
+requests
+fastapi
