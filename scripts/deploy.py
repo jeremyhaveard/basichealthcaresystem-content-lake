@@ -61,22 +61,65 @@ class AzureDeployment:
         """Check if all prerequisites are installed"""
         print("Checking prerequisites...")
         
-        prerequisites = [
+        # Check for required tools, with fallbacks for different systems
+        tools_to_check = [
             ("az", "Azure CLI"),
             ("terraform", "Terraform"),
-            ("python", "Python 3.8+"),
-            ("pip", "Python Package Installer")
         ]
+        
+        # Check for Python (try python3 first, then python)
+        python_cmd = None
+        for cmd in ["python3", "python"]:
+            result = self.run_command(f"which {cmd}")
+            if result["success"]:
+                # Verify it's Python 3.8+
+                version_result = self.run_command(f"{cmd} --version")
+                if version_result["success"]:
+                    version_output = version_result["stdout"]
+                    if "Python 3." in version_output:
+                        version_parts = version_output.split("Python ")[1].split(".")
+                        major = int(version_parts[0])
+                        minor = int(version_parts[1].split()[0])
+                        if major == 3 and minor >= 8:
+                            python_cmd = cmd
+                            break
+        
+        if python_cmd:
+            tools_to_check.append((python_cmd, "Python 3.8+"))
+        else:
+            tools_to_check.append(("python", "Python 3.8+"))
+        
+        # Check for pip (try pip3 first, then pip)
+        pip_cmd = None
+        for cmd in ["pip3", "pip"]:
+            result = self.run_command(f"which {cmd}")
+            if result["success"]:
+                pip_cmd = cmd
+                break
+        
+        if pip_cmd:
+            tools_to_check.append((pip_cmd, "Python Package Installer"))
+        else:
+            tools_to_check.append(("pip", "Python Package Installer"))
         
         missing = []
         
-        for cmd, name in prerequisites:
+        for cmd, name in tools_to_check:
             result = self.run_command(f"which {cmd}")
             if not result["success"]:
                 missing.append(name)
         
         if missing:
             print(f"❌ Missing prerequisites: {', '.join(missing)}")
+            print("\n💡 To install missing prerequisites:")
+            if "Azure CLI" in missing:
+                print("   Azure CLI: curl -L https://aka.ms/InstallAzureCli | bash")
+            if "Terraform" in missing:
+                print("   Terraform: Download from https://terraform.io/downloads")
+            if "Python 3.8+" in missing:
+                print("   Python: Download from https://python.org/downloads")
+            if "Python Package Installer" in missing:
+                print("   pip: Usually comes with Python, try 'python3 -m ensurepip'")
             return False
         
         print("✅ All prerequisites are installed")

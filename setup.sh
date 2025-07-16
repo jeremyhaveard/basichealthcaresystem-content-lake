@@ -7,26 +7,50 @@ echo "🔧 Setting up prerequisites for Azure AI Content Lake deployment..."
 if [[ "$OSTYPE" == "darwin"* ]]; then
     echo "📱 Detected macOS"
 
-    # Ensure Homebrew is installed
-    if ! command -v brew &> /dev/null; then
-        echo "❌ Homebrew not found. Please install Homebrew first: /bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\""
-        exit 1
+    # Check if Homebrew is available
+    if command -v brew &> /dev/null; then
+        echo "🍺 Using Homebrew for installations..."
+        USE_HOMEBREW=true
+    else
+        echo "⚠️  Homebrew not found. Using alternative installation methods..."
+        USE_HOMEBREW=false
     fi
 
-    echo "🍺 Using Homebrew for all installations..."
-
-    # Azure CLI
+    # Install Azure CLI
     if ! command -v az &> /dev/null; then
-        echo "Installing Azure CLI with Homebrew..."
-        brew update && brew install azure-cli
+        echo "Installing Azure CLI..."
+        if $USE_HOMEBREW; then
+            brew update && brew install azure-cli
+        else
+            # Direct installation without Homebrew
+            echo "Downloading Azure CLI installer..."
+            curl -L https://aka.ms/InstallAzureCli | bash
+            # Add to PATH for current session
+            export PATH="$HOME/.local/bin:$PATH"
+        fi
     else
         echo "✅ Azure CLI already installed"
     fi
 
     # Install Terraform
     if ! command -v terraform &> /dev/null; then
-        echo "Installing Terraform with Homebrew..."
-        brew install terraform
+        echo "Installing Terraform..."
+        if $USE_HOMEBREW; then
+            brew install terraform
+        else
+            # Download and install Terraform manually
+            echo "Downloading Terraform..."
+            TERRAFORM_VERSION="1.5.0"
+            mkdir -p ~/bin
+            cd ~/bin
+            curl -O "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_darwin_amd64.zip"
+            unzip "terraform_${TERRAFORM_VERSION}_darwin_amd64.zip"
+            rm "terraform_${TERRAFORM_VERSION}_darwin_amd64.zip"
+            chmod +x terraform
+            # Add to PATH for current session
+            export PATH="$HOME/bin:$PATH"
+            echo "Terraform installed to ~/bin/terraform"
+        fi
     else
         echo "✅ Terraform already installed"
     fi
@@ -82,10 +106,35 @@ fi
 
 echo "✅ Prerequisites setup complete!"
 echo ""
+
+# Set up PATH for current session (if tools were installed manually)
+if [[ "$OSTYPE" == "darwin"* ]] && ! command -v brew &> /dev/null; then
+    echo "📝 Setting up PATH for current session..."
+    export PATH="$HOME/bin:$HOME/.local/bin:$PATH"
+    
+    echo "To make PATH changes permanent, add these lines to your ~/.zshrc or ~/.bash_profile:"
+    echo 'export PATH="$HOME/bin:$HOME/.local/bin:$PATH"'
+    echo ""
+fi
+
 echo "📋 Verifying installations:"
-az --version
-terraform --version
-python3 --version
+if command -v az &> /dev/null; then
+    az --version | head -1
+else
+    echo "❌ Azure CLI not found in PATH"
+fi
+
+if command -v terraform &> /dev/null; then
+    terraform --version | head -1
+else
+    echo "❌ Terraform not found in PATH"
+fi
+
+if command -v python3 &> /dev/null; then
+    python3 --version
+else
+    echo "❌ Python3 not found"
+fi
 
 echo ""
 echo "🚀 Next steps:"
