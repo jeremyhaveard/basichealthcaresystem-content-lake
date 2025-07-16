@@ -18,7 +18,7 @@ def test_platform():
     print("=" * 50)
     
     # Configuration from environment
-    storage_account_name = "staicontentdev20250710"
+    storage_account_name = "stbasichealthdev20250716"
     text_analytics_endpoint = "https://eastus.api.cognitive.microsoft.com/"
     text_analytics_key = "a945194154ed4295b92fd28679351958"
     

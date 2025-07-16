@@ -13,7 +13,7 @@ def test_upload():
     """Test just the upload functionality"""
     print("🧪 Testing Upload Permissions...")
     
-    storage_account_name = "staicontentdev20250710"
+    storage_account_name = "stbasichealthdev20250716"
     credential = DefaultAzureCredential()
     
     # Create sample content

@@ -137,8 +137,8 @@ az consumption usage list \
 ```bash
 # Verify storage account backup configuration
 az storage account show \
-  --name staicontentlakeprod \
-  --resource-group rg-ai-content-lake-prod \
+  --name stbasichealthprod001 \
+  --resource-group rg-basic-healthcare-prod \
   --query "primaryEndpoints"
 ```
 
@@ -267,7 +267,7 @@ az ml computetarget update --name cpu-cluster --min-nodes 2
 ```bash
 # Check storage utilization
 az storage account show-usage \
-  --name staicontentlakeprod
+  --name stbasichealthprod001
 
 # Clean up old data
 python scripts/data_lifecycle_management.py --archive-old-data
@@ -370,12 +370,12 @@ az cognitiveservices account list-usage \
 #### 2. Storage Access Issues
 ```bash
 # Check storage account access
-az storage account check-name --name staicontentlakeprod
+az storage account check-name --name stbasichealthprod001
 
 # Verify network connectivity
 az storage account show-connection-string \
-  --name staicontentlakeprod \
-  --resource-group rg-ai-content-lake-prod
+  --name stbasichealthprod001 \
+  --resource-group rg-basic-healthcare-prod
 ```
 
 #### 3. Pipeline Failures
