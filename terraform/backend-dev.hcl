@@ -1,5 +1,5 @@
 
-resource_group_name  = "rg-terraform-state-dev"
-storage_account_name = "tfstatedev17526066"
+resource_group_name  = "rg-terraform-state-basic-healthcare"
+storage_account_name = "stterraformstate001bhc"
 container_name       = "tfstate"
-key                  = "ai-content-lake-dev.tfstate"
+key                  = "basic-healthcare-dev.tfstate"

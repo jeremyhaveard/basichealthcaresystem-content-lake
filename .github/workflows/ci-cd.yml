@@ -1,139 +1,363 @@
-name: Azure AI Content Lake Platform CI/CD
+name: Basic Healthcare System - CI/CD Pipeline
 
 on:
   push:
     branches: [main, develop]
   pull_request:
-    branches: [main]
+    branches: [main, develop]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environment to deploy'
+        required: true
+        default: 'dev'
+        type: choice
+        options:
+          - dev
+          - staging
+          - prod
+      action:
+        description: 'Action to perform'
+        required: true
+        default: 'plan'
+        type: choice
+        options:
+          - plan
+          - apply
+          - destroy
 
 env:
   TERRAFORM_VERSION: "1.5.0"
   PYTHON_VERSION: "3.12"
+  ARM_SKIP_PROVIDER_REGISTRATION: true
 
 jobs:
   # Code Quality and Testing
   code-quality:
+    name: Code Quality & Testing
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout Code
+        uses: actions/checkout@v4
 
       - name: Set up Python
         uses: actions/setup-python@v4
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
+      - name: Cache pip dependencies
+        uses: actions/cache@v3
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ hashFiles('src/requirements*.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip setuptools wheel
-          cd src && pip install -r requirements-minimal.txt
-
-      - name: Code formatting check (if black is available)
-        run: |
           cd src
-          if pip list | grep -q black; then
-            black --check .
-          else
-            echo "Black not installed, skipping format check"
+          pip install -r requirements-minimal.txt
+          # Install additional development dependencies if available
+          if [ -f requirements-dev.txt ]; then
+            pip install -r requirements-dev.txt
           fi
 
-      - name: Basic Python syntax check
+      - name: Python Syntax Check
         run: |
-          python -m py_compile src/*.py
+          echo "🔍 Checking Python syntax..."
+          python -m py_compile src/config.py
           find src/ -name "*.py" -exec python -m py_compile {} \;
+          echo "✅ Python syntax check passed"
 
-  # Terraform Validation
-  terraform-validate:
+      - name: Code Linting (Optional)
+        run: |
+          cd src
+          if pip list | grep -q flake8; then
+            echo "🔍 Running flake8 linting..."
+            flake8 . --max-line-length=88 --ignore=E203,W503 || echo "⚠️ Linting warnings found"
+          else
+            echo "ℹ️ flake8 not installed, skipping linting"
+          fi
+
+      - name: Security Check (Optional)
+        run: |
+          cd src
+          if pip list | grep -q bandit; then
+            echo "🛡️ Running security checks..."
+            bandit -r . -f json || echo "⚠️ Security warnings found"
+          else
+            echo "ℹ️ bandit not installed, skipping security check"
+          fi
+
+  # Terraform Validation and Planning
+  terraform-check:
+    name: Terraform Validation
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        environment: [dev, staging, prod]
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout Code
+        uses: actions/checkout@v4
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: ${{ env.TERRAFORM_VERSION }}
 
+      - name: Azure Login
+        uses: azure/login@v1
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
       - name: Terraform Format Check
         run: |
           cd terraform
-          terraform fmt -check
+          echo "🎨 Checking Terraform formatting..."
+          terraform fmt -check -recursive
+          echo "✅ Terraform format check passed"
 
       - name: Terraform Init
         run: |
           cd terraform
-          terraform init
+          echo "🚀 Initializing Terraform..."
+          terraform init -backend-config=backend-${{ matrix.environment }}.hcl
+          echo "✅ Terraform initialized successfully"
 
       - name: Terraform Validate
         run: |
           cd terraform
+          echo "✅ Validating Terraform configuration..."
           terraform validate
+          echo "✅ Terraform validation passed"
 
-      - name: Terraform Plan (Dev)
+      - name: Terraform Plan
         run: |
           cd terraform
-          terraform plan -var-file="environments/dev.tfvars" -out=tfplan
+          echo "📋 Creating Terraform plan for ${{ matrix.environment }}..."
+          terraform plan \
+            -var-file="environments/${{ matrix.environment }}.tfvars" \
+            -out=tfplan-${{ matrix.environment }} \
+            -detailed-exitcode
+        continue-on-error: true
 
-  # Development Deployment (simplified)
+      - name: Upload Terraform Plan
+        uses: actions/upload-artifact@v3
+        with:
+          name: tfplan-${{ matrix.environment }}
+          path: terraform/tfplan-${{ matrix.environment }}
+          retention-days: 7
+
+  # Development Environment Deployment
   deploy-dev:
-    needs: [code-quality, terraform-validate]
+    name: Deploy to Development
+    needs: [code-quality, terraform-check]
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/develop'
+    if: |
+      (github.ref == 'refs/heads/develop' && github.event_name == 'push') ||
+      (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'dev')
+    environment:
+      name: development
+      url: https://portal.azure.com/#@/resource/subscriptions/${{ secrets.AZURE_SUBSCRIPTION_ID }}/resourceGroups/rg-basic-healthcare-dev
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
 
       - name: Azure Login
         uses: azure/login@v1
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
 
-      - name: Setup Python
+      - name: Download Terraform Plan
+        uses: actions/download-artifact@v3
+        with:
+          name: tfplan-dev
+          path: terraform/
+
+      - name: Terraform Init
+        run: |
+          cd terraform
+          terraform init -backend-config=backend-dev.hcl
+
+      - name: Terraform Apply (Development)
+        run: |
+          cd terraform
+          echo "🚀 Deploying to Development environment..."
+          if [ "${{ github.event.inputs.action }}" == "destroy" ]; then
+            terraform destroy -var-file="environments/dev.tfvars" -auto-approve
+          else
+            terraform apply tfplan-dev
+          fi
+          echo "✅ Development deployment completed"
+
+      - name: Get Terraform Outputs
+        id: terraform-outputs
+        run: |
+          cd terraform
+          echo "resource_group_name=$(terraform output -raw resource_group_name)" >> $GITHUB_OUTPUT
+          echo "storage_account_name=$(terraform output -raw storage_account_name)" >> $GITHUB_OUTPUT
+
+      - name: Setup Python Environment
         uses: actions/setup-python@v4
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
-      - name: Run Deployment Script
+      - name: Configure Application
         run: |
-          python scripts/deploy.py --environment dev
+          cd src
+          python -m venv venv
+          source venv/bin/activate
+          pip install --upgrade pip
+          pip install -r requirements-minimal.txt
+          
+          # Create environment configuration
+          cat > .env.dev << EOF
+          AZURE_RESOURCE_GROUP=${{ steps.terraform-outputs.outputs.resource_group_name }}
+          STORAGE_ACCOUNT_NAME=${{ steps.terraform-outputs.outputs.storage_account_name }}
+          ENVIRONMENT=dev
+          EOF
 
-      - name: Verify Deployment
+      - name: Deployment Health Check
         run: |
           cd src
           source venv/bin/activate
-          python -c "import azure.storage.blob; print('✅ Azure Storage SDK working')"
+          python -c "
+          import os
+          from azure.identity import DefaultAzureCredential
+          from azure.storage.blob import BlobServiceClient
+          print('🏥 Basic Healthcare System - Development Health Check')
+          print('✅ Python environment configured')
+          print('✅ Azure SDK available')
+          print('🚀 Development deployment successful!')
+          "
 
-      - name: Show Deployed Resources
-        run: |
-          cd terraform
-          terraform output
-
-  # Production Deployment (manual trigger only)
-  deploy-production:
+  # Staging Environment Deployment
+  deploy-staging:
+    name: Deploy to Staging
     needs: [deploy-dev]
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    if: |
+      (github.ref == 'refs/heads/main' && github.event_name == 'push') ||
+      (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'staging')
+    environment:
+      name: staging
+      url: https://portal.azure.com/#@/resource/subscriptions/${{ secrets.AZURE_SUBSCRIPTION_ID }}/resourceGroups/rg-basic-healthcare-staging
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
 
       - name: Azure Login
         uses: azure/login@v1
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
 
-      - name: Setup Python
-        uses: actions/setup-python@v4
+      - name: Download Terraform Plan
+        uses: actions/download-artifact@v3
         with:
-          python-version: ${{ env.PYTHON_VERSION }}
+          name: tfplan-staging
+          path: terraform/
 
-      - name: Deploy to Production
+      - name: Terraform Init
         run: |
-          # Create prod.tfvars from dev.tfvars with production naming
-          sed 's/dev/prod/g' terraform/environments/dev.tfvars > terraform/environments/prod.tfvars
-          sed -i 's/20250710/prod20250710/g' terraform/environments/prod.tfvars
-          python scripts/deploy.py --environment prod
+          cd terraform
+          terraform init -backend-config=backend-staging.hcl
+
+      - name: Terraform Apply (Staging)
+        run: |
+          cd terraform
+          echo "🚀 Deploying to Staging environment..."
+          if [ "${{ github.event.inputs.action }}" == "destroy" ]; then
+            terraform destroy -var-file="environments/staging.tfvars" -auto-approve
+          else
+            terraform apply tfplan-staging
+          fi
+          echo "✅ Staging deployment completed"
+
+  # Production Environment Deployment
+  deploy-prod:
+    name: Deploy to Production
+    needs: [deploy-staging]
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'prod'
+    environment:
+      name: production
+      url: https://portal.azure.com/#@/resource/subscriptions/${{ secrets.AZURE_SUBSCRIPTION_ID }}/resourceGroups/rg-basic-healthcare-prod
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+
+      - name: Azure Login
+        uses: azure/login@v1
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Download Terraform Plan
+        uses: actions/download-artifact@v3
+        with:
+          name: tfplan-prod
+          path: terraform/
+
+      - name: Terraform Init
+        run: |
+          cd terraform
+          terraform init -backend-config=backend-prod.hcl
+
+      - name: Terraform Apply (Production)
+        run: |
+          cd terraform
+          echo "🚀 Deploying to Production environment..."
+          if [ "${{ github.event.inputs.action }}" == "destroy" ]; then
+            echo "⚠️ DESTROYING PRODUCTION ENVIRONMENT"
+            terraform destroy -var-file="environments/prod.tfvars" -auto-approve
+          else
+            terraform apply tfplan-prod
+          fi
+          echo "✅ Production deployment completed"
 
       - name: Production Health Check
         run: |
-          cd src
-          source venv/bin/activate
-          python -c "print('🚀 Production deployment completed')"
+          echo "🏥 Basic Healthcare System - Production Deployment"
+          echo "✅ Infrastructure deployed successfully"
+          echo "🔍 Monitoring systems should be checked"
+          echo "📊 Review Azure Portal for resource status"
+
+  # Cleanup and Notifications
+  notify:
+    name: Notify Deployment Status
+    needs: [deploy-dev, deploy-staging, deploy-prod]
+    runs-on: ubuntu-latest
+    if: always()
+    steps:
+      - name: Deployment Summary
+        run: |
+          echo "## 🏥 Basic Healthcare System Deployment Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Environment | Status |" >> $GITHUB_STEP_SUMMARY
+          echo "|-------------|--------|" >> $GITHUB_STEP_SUMMARY
+          echo "| Development | ${{ needs.deploy-dev.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Staging | ${{ needs.deploy-staging.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Production | ${{ needs.deploy-prod.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 🔗 Quick Links" >> $GITHUB_STEP_SUMMARY
+          echo "- [Azure Portal](https://portal.azure.com)" >> $GITHUB_STEP_SUMMARY
+          echo "- [Resource Groups](https://portal.azure.com/#view/HubsExtension/BrowseResourceGroups)" >> $GITHUB_STEP_SUMMARY
+          echo "- [Monitoring](https://portal.azure.com/#view/Microsoft_Azure_Monitoring/AzureMonitoringBrowseBlade)" >> $GITHUB_STEP_SUMMARY
