@@ -6,7 +6,7 @@ terraform {
       version = "~>3.0"
     }
   }
-  
+
   # Remote backend configuration for state management
   backend "azurerm" {
     # Backend configuration will be provided via backend config files
@@ -30,16 +30,16 @@ provider "azurerm" {
 # Deploy the healthcare platform using the module
 module "healthcare_platform" {
   source = "./modules/healthcare-platform"
-  
+
   # Required variables
-  project_name            = var.project_name
-  environment            = var.environment
-  location               = var.location
-  resource_group_name    = var.resource_group_name
-  storage_account_name   = var.storage_account_name
-  key_vault_name         = var.key_vault_name
+  project_name              = var.project_name
+  environment               = var.environment
+  location                  = var.location
+  resource_group_name       = var.resource_group_name
+  storage_account_name      = var.storage_account_name
+  key_vault_name            = var.key_vault_name
   data_lake_filesystem_name = var.data_lake_filesystem_name
-  
+
   # Optional variables
   allowed_ip_ranges = var.allowed_ip_ranges
   tags              = var.tags

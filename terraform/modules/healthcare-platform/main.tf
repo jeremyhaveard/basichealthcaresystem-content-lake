@@ -26,11 +26,11 @@ resource "azurerm_storage_account" "datalake" {
   location                 = azurerm_resource_group.main.location
   account_tier             = "Standard"
   account_replication_type = var.environment == "prod" ? "GRS" : "LRS"
-  is_hns_enabled          = true # Hierarchical namespace for Data Lake Gen2
-  
+  is_hns_enabled           = true # Hierarchical namespace for Data Lake Gen2
+
   # Security configurations
-  https_traffic_only_enabled = true
-  min_tls_version            = "TLS1_2"
+  https_traffic_only_enabled      = true
+  min_tls_version                 = "TLS1_2"
   allow_nested_items_to_be_public = false
 
   blob_properties {
@@ -56,16 +56,16 @@ resource "azurerm_key_vault" "main" {
   resource_group_name = azurerm_resource_group.main.name
   tenant_id           = data.azurerm_client_config.current.tenant_id
   sku_name            = "standard"
-  
+
   # Security configurations
   soft_delete_retention_days = 90
   purge_protection_enabled   = var.environment == "prod" ? true : false
-  
+
   # Network access
   network_acls {
-    bypass                     = "AzureServices"
-    default_action             = var.environment == "prod" ? "Deny" : "Allow"
-    ip_rules                   = var.environment == "prod" ? var.allowed_ip_ranges : []
+    bypass         = "AzureServices"
+    default_action = var.environment == "prod" ? "Deny" : "Allow"
+    ip_rules       = var.environment == "prod" ? var.allowed_ip_ranges : []
   }
 
   tags = var.tags
@@ -97,7 +97,7 @@ resource "azurerm_cognitive_account" "computer_vision" {
   resource_group_name = azurerm_resource_group.main.name
   kind                = "ComputerVision"
   sku_name            = var.environment == "prod" ? "S1" : "S1"
-  
+
   # Security configurations
   public_network_access_enabled = var.environment == "prod" ? false : true
 
@@ -111,7 +111,7 @@ resource "azurerm_cognitive_account" "text_analytics" {
   resource_group_name = azurerm_resource_group.main.name
   kind                = "TextAnalytics"
   sku_name            = var.environment == "prod" ? "S" : "S"
-  
+
   # Security configurations
   public_network_access_enabled = var.environment == "prod" ? false : true
 
@@ -147,7 +147,7 @@ resource "azurerm_key_vault_secret" "storage_connection_string" {
   name         = "storage-connection-string"
   value        = azurerm_storage_account.datalake.primary_connection_string
   key_vault_id = azurerm_key_vault.main.id
-  
+
   tags = var.tags
 }
 
@@ -156,7 +156,7 @@ resource "azurerm_key_vault_secret" "computer_vision_key" {
   name         = "computer-vision-key"
   value        = azurerm_cognitive_account.computer_vision.primary_access_key
   key_vault_id = azurerm_key_vault.main.id
-  
+
   tags = var.tags
 }
 
@@ -165,6 +165,6 @@ resource "azurerm_key_vault_secret" "text_analytics_key" {
   name         = "text-analytics-key"
   value        = azurerm_cognitive_account.text_analytics.primary_access_key
   key_vault_id = azurerm_key_vault.main.id
-  
+
   tags = var.tags
 }
