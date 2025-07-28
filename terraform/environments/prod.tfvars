@@ -10,12 +10,12 @@ key_vault_name       = "kv-basichealth-prod"
 
 data_lake_filesystem_name = "datalake"
 
-# Production security: Define allowed IP ranges for access
-allowed_ip_ranges = [
-  # Add your organization's IP ranges here
-  # "203.0.113.0/24",  # Example: Office network
-  # "198.51.100.0/24"  # Example: VPN network
-]
+# Production security: IP ranges (currently allowing all for POC)
+# Add your organization's IP ranges here when moving to production
+# allowed_ip_ranges = [
+#   "203.0.113.0/24",  # Example: Office network
+#   "198.51.100.0/24"  # Example: VPN network  
+# ]
 
 tags = {
   project     = "Basic Healthcare AI Platform"

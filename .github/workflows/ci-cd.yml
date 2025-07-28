@@ -174,7 +174,7 @@ jobs:
             terraform destroy -var-file="environments/prod.tfvars" -auto-approve
           elif [ "${{ github.event.inputs.action }}" == "apply" ] || [ "${{ github.event_name }}" == "push" ]; then
             echo "🚀 Deploying to Production environment..."
-            terraform apply tfplan-prod
+            terraform apply -auto-approve tfplan-prod
           else
             echo "ℹ️ Plan-only execution completed"
           fi
