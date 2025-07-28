@@ -59,7 +59,7 @@ for file in "main.tf" "variables.tf" "outputs.tf"; do
 done
 
 # Check environment files
-for env in "dev" "staging" "prod"; do
+for env in "prod"; do
     if [ -f "environments/${env}.tfvars" ]; then
         check_passed "Found environment file: ${env}.tfvars"
         
@@ -79,7 +79,7 @@ for env in "dev" "staging" "prod"; do
 done
 
 # Check backend configuration files
-for env in "dev" "staging" "prod"; do
+for env in "prod"; do
     if [ -f "backend-${env}.hcl" ]; then
         check_passed "Found backend config: backend-${env}.hcl"
     else

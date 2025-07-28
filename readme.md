@@ -1,16 +1,24 @@
-# 🏥 Basic Healthcare System - Content Lake Platform
+# 🏥 Basic Healthcare System - Content Lake Platform (POC)
 
-A comprehensive Azure-based healthcare data platform with AI capabilities, automated deployment via GitHub Actions, and enterprise-grade security.
+A production-ready Azure healthcare data platform with AI capabilities, designed for Proof-of-Concept deployment with enterprise-grade security and automated CI/CD.
 
 ## ✨ Features
 
-- 🔄 **Automated CI/CD**: GitHub Actions with multi-environment deployment
+- 🔄 **Automated CI/CD**: GitHub Actions with production deployment
 - 🏗️ **Infrastructure as Code**: Terraform with remote state management
 - 🔐 **Enterprise Security**: Azure Key Vault, managed identities, network isolation
 - 🤖 **AI-Powered Processing**: Azure Cognitive Services integration
-- 📊 **Monitoring & Analytics**: Application Insights and Log Analytics
-- 🔄 **Multi-Environment**: Development, Staging, and Production configurations
-- 📈 **Scalable Architecture**: Azure Data Lake Gen2 with hierarchical namespace
+- 📊 **Production Monitoring**: Application Insights and Log Analytics
+- � **Simplified Deployment**: Single production environment for POC
+- 📈 **Scalable Architecture**: Azure Data Lake Gen2 ready for expansion
+
+## 🎯 POC Focus
+
+This configuration is optimized for:
+- **Single Production Environment**: Streamlined for POC development
+- **Production-Grade Security**: IP restrictions, encryption, monitoring
+- **Easy Scaling**: Ready to expand to multi-environment later
+- **Rapid Deployment**: Push to `main` branch and deploy automatically
 
 ## 🏗️ Architecture Overview
 
