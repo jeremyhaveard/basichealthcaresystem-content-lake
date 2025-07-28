@@ -67,8 +67,8 @@ resource "azurerm_key_vault" "main" {
   # In production, configure specific IP ranges in allowed_ip_ranges variable
   network_acls {
     bypass         = "AzureServices"
-    default_action = "Allow"  # Temporarily allow all for POC
-    ip_rules       = []       # Empty for POC simplicity
+    default_action = "Allow" # Temporarily allow all for POC
+    ip_rules       = []      # Empty for POC simplicity
   }
 
   tags = var.tags
