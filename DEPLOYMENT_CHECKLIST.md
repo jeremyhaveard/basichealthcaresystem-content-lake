@@ -59,6 +59,8 @@ Add this secret to your GitHub repository:
 4. Name: `AZURE_CREDENTIALS`
 5. Value: Paste the JSON from step 1
 
+**Important**: The workflow now properly configures Terraform to use Service Principal authentication instead of Azure CLI, which resolves authentication errors in GitHub Actions.
+
 ### 4. 🛡️ Production Security (Recommended)
 
 Update your IP ranges in `terraform/environments/prod.tfvars`:
@@ -117,6 +119,9 @@ Your production environment includes:
 # Validate configuration
 bash scripts/validate-configuration.sh
 
+# Test Terraform authentication (local)
+cd terraform && bash ../scripts/test-terraform-auth.sh
+
 # Manual Terraform operations
 cd terraform
 terraform init -backend-config=backend-prod.hcl
@@ -126,6 +131,31 @@ terraform apply
 # Check deployment status
 az group show --name rg-basic-healthcare-prod
 ```
+
+## 🔧 Troubleshooting
+
+### Common Authentication Issues:
+
+1. **"Authenticating using the Azure CLI is only supported as a User"**
+   - ✅ **Fixed**: Updated workflow to use Service Principal environment variables
+   - The workflow now sets `ARM_USE_CLI=false` and proper SP credentials
+
+2. **Backend Storage Account Not Found**
+   ```bash
+   ./scripts/setup-terraform-backend.sh
+   ```
+
+3. **Service Principal Permission Issues**
+   ```bash
+   # Verify SP has contributor access to subscription
+   az role assignment list --assignee YOUR_CLIENT_ID
+   ```
+
+4. **Local Testing**
+   ```bash
+   cd terraform
+   bash ../scripts/test-terraform-auth.sh
+   ```
 
 ## 🎯 Ready for POC Deployment!
 
